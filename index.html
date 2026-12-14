@@ -238,6 +238,8 @@ table.rep{width:100%;border-collapse:collapse;font-size:15px}
 @media (max-width:560px){.opts{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
 </style>
+<script>window.goatcounter = { path: function () { return location.pathname + (location.hash === '#guru' ? '#guru' : ''); } };</script>
+<script data-goatcounter="https://waliklabs.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 
@@ -616,6 +618,8 @@ function mockNet() {
   };
 }
 const NET = MOCK ? mockNet() : firebaseNet();
+// Catatan pemakaian: satu entri per ruang di log/{kode}. Gagal mencatat tidak boleh mengganggu game.
+function logUse(code, o) { try { Promise.resolve(NET.update(`log/${code}`, o)).catch(() => {}); } catch (e) {} }
 
 /* =================== QUESTIONS PARSER =================== */
 function parseQuestions(text) {
@@ -1230,6 +1234,7 @@ async function hostCreate() {
     for (let t = 0; t < 8; t++) { code = String(100000 + Math.floor(Math.random() * 900000)); if (!(await NET.get(`rooms/${code}/meta`))) break; }
     const meta = { status: 'lobby', teams: GS.teams, dur: GS.dur * 60, fuel: GS.fuel, created: NET.now() };
     await NET.set(`rooms/${code}`, { meta, q: qs });
+    logUse(code, { created: meta.created, teams: GS.teams, dur: GS.dur, nq: qs.length, status: 'lobby' });
     HOST = { code, R: `rooms/${code}`, meta, qs, players: {}, stats: {}, pos: {}, feed: [], steal: {}, endSent: false, unsub: [], music: LS.get('rw.music') !== '0', lastBeep: 0 };
     LS.set('rw.hostroom', code);
     openHostLobby();
@@ -1279,6 +1284,7 @@ async function hostStart() {
   $('g-start').disabled = true;
   ac();
   await NET.update(H.R, { tiles: baseTiles(H.meta.teams), 'meta/startAt': startAt, 'meta/endAt': endAt, 'meta/status': 'play' });
+  logUse(H.code, { started: startAt, players: Object.keys(H.players).length, status: 'play' });
   show('s-gplay');
   syncMusicBtn();
 }
@@ -1375,6 +1381,7 @@ async function hostShowEnd() {
   const t = await NET.get(`${H.R}/tiles`); if (t) Object.entries(t).forEach(([k, v]) => { owner[+k] = v; });
   await new Promise(r => setTimeout(r, 1500)); // let every HP send its final numbers
   const st = (await NET.get(`${H.R}/stats`)) || {}; Object.assign(H.stats, st);
+  logUse(H.code, { ended: NET.now(), players: Object.keys(H.players).length, status: 'end' });
   const n = H.meta.teams, cnt = countOwners(n), max = Math.max(...cnt), tops = cnt.map((c, i) => c === max ? i : -1).filter(i => i >= 0);
   $('ge-win').textContent = tops.length > 1 ? 'Seri! ' + tops.map(i => 'Tim ' + TEAMS[i].name).join(' & ') : 'Tim ' + TEAMS[tops[0]].name + ' menang!';
   $('ge-win').style.color = tops.length > 1 ? '' : TEAMS[tops[0]].tag;
