@@ -15,6 +15,7 @@ Game kelas multiplayer: murid main di HP masing-masing, merebut blok untuk timny
 ## Versi 2
 
 - **5 map**: Padang Hijau, Gua Lava, Negeri Awan, Menara Emas, Kota Hantu. Semua ada di objek `MAPS`; `p(baris, dari, sampai, jenis)` menaruh blok dan otomatis dicerminkan ke sisi kanan supaya adil.
+- **Sundul**: blok bisa direbut dari bawah (`headbutt`). Simbol skill tampil 0,55 detik di atas kepala sebelum keluar (`CAST`).
 - **3 mode** (`MODES`): Klasik, Kilat, Balapan 7 bendera.
 - **5 skill** (`SK`): didapat dari 2 jawaban benar berturut-turut atau kotak tanda tanya. Bisa dimatikan guru.
 - **Main sendiri**: `/#solo`, lawan bot. Kekuatan bot diatur di `BOTLV`.

@@ -303,6 +303,9 @@ table.rep{width:100%;border-collapse:collapse;font-size:15px}
 .right{gap:6px}.port .right{gap:5px}.port .chip{display:none}
 @media (min-width:1000px){.land .terr{width:200px;height:16px}}
 #cd-guide{max-width:min(520px,100%)}
+.qfoot .btn{display:inline-flex;align-items:center;gap:8px}.qfoot kbd{min-width:24px;height:24px;padding:0 7px;border-radius:7px;background:rgba(255,255,255,.95);color:var(--ink);display:inline-grid;place-items:center;font:800 12px var(--body);box-shadow:0 0 0 1.5px #cfc8f0,inset 0 -2px 0 #d9d4f2}
+.cdn{min-width:24px;height:24px;border-radius:50%;background:var(--fuel-b);color:#3b1d00;display:inline-grid;place-items:center;font-family:var(--display);font-size:15px}
+.k5{background:#ffc21a;color:#1b1446;display:grid;place-items:center;font:400 17px var(--display)}
 </style>
 <script>window.goatcounter = { path: function () { return location.pathname + (location.hash === '#guru' ? '#guru' : ''); } };</script>
 <script data-goatcounter="https://waliklabs.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
@@ -494,7 +497,7 @@ table.rep{width:100%;border-collapse:collapse;font-size:15px}
 <!-- Bantuan -->
 <div class="ov hidden" id="helpov" role="dialog" aria-modal="true" aria-labelledby="help-h">
   <div class="card res"><div class="card-in"><h2 id="help-h">Cara main</h2><div id="help-body"></div>
-  <ul class="legend2"><li><i class="k1"></i>Blok baja: tidak bisa direbut</li><li><i class="k2"></i>Blok emas: terbuka di menit akhir, nilainya 3</li><li><i class="k3"></i>Blok hantu: muncul lalu hilang</li><li><i class="k4"></i>Trampolin: lompat tinggi</li></ul>
+  <ul class="legend2"><li><i class="k1"></i>Blok baja: tidak bisa direbut</li><li><i class="k2"></i>Blok emas: terbuka di menit akhir, nilainya 3</li><li><i class="k3"></i>Blok hantu: muncul lalu hilang</li><li><i class="k4"></i>Trampolin: lompat tinggi</li><li><i class="k5">!</i>Jurang: jangan jatuh, bensin berkurang 4</li></ul>
   <div class="qfoot"><span class="note">Kotak tanda tanya berisi skill atau bensin.</span><button class="btn primary" id="help-ok" type="button">Lanjut main</button></div></div></div>
 </div>
 
@@ -903,6 +906,8 @@ const SFX = {
   up() { [523, 784, 1046].forEach((f, i) => tone(f, .16, 'triangle', .12, i * .07)); },
   down() { [440, 349, 294].forEach((f, i) => tone(f, .16, 'triangle', .1, i * .08)); },
   ok() { [523, 659, 784, 1046].forEach((f, i) => tone(f, .22, 'triangle', .14, i * .07)); },
+  bonk() { tone(180, .07, 'square', .07); tone(320, .06, 'triangle', .08, .03); },
+  charge() { [392, 523, 698].forEach((f, i) => tone(f, .1, 'sine', .1, i * .09)); },
   bad() { tone(220, .3, 'sawtooth', .08); tone(165, .4, 'sawtooth', .07, .15); },
   empty() { tone(300, .15, 'square', .06); tone(200, .25, 'square', .06, .14); },
   beep() { tone(660, .15, 'square', .06); },
@@ -1078,10 +1083,10 @@ function onMeta() {
 }
 function remotePos(k, v) {
   if (k === PID || typeof v !== 'string') return;
-  const [x, y, f, fx, seq] = v.split(',').map(Number);
+  const [x, y, f, fx, seq, cast] = v.split(',').map(Number);
   let e = OTHERS.get(k); const fresh = !e;
   if (!e) { e = { x, y, tx: x, ty: y, face: 1, w: .78, h: .86, seq: seq || 0 }; OTHERS.set(k, e); }
-  e.tx = x; e.ty = y; e.face = f || 1; e.fx = fx || 0;
+  e.tx = x; e.ty = y; e.face = f || 1; e.fx = fx || 0; e.cast = cast || 0;
   if (Math.abs(e.x - x) > 4 || Math.abs(e.y - y) > 4) { e.x = x; e.y = y; }
   if (!fresh && (seq || 0) > e.seq && G && !G.over) {
     const pl = PLAYERS[k]; ring(x + .4, y + .4, 6.5, '#8fe3ff');
@@ -1116,9 +1121,18 @@ function addSkill(k) {
   if (G.skills.length >= 2) { G.fuel = Math.min(G.full, G.fuel + 6); pop('+6 bensin', '#f97316'); hudKey = ''; return false; }
   G.skills.push(k); SFX.gift(); pop(SK[k].n + '!', SK[k].col); renderSkill(); coach('skill'); return true;
 }
+const CAST = .55; // detik simbol tampil di atas kepala sebelum skill keluar
 function useSkill() {
-  if (!G || G.over || !G.skills.length || NET.now() < G.startAt || !$('qov').classList.contains('hidden') || G.frozen > 0) return;
-  const k = G.skills.shift(), p = G.player, cx = p.x + p.w / 2, cy = p.y + p.h / 2; G.used++; coachDone('skill');
+  if (!G || G.over || !G.skills.length || G.cast || NET.now() < G.startAt || !$('qov').classList.contains('hidden') || G.frozen > 0) return;
+  G.cast = { k: G.skills.shift(), t: 0 }; coachDone('skill'); SFX.charge(); vib(15); renderSkill();
+}
+function castStep(dt) {
+  const c = G.cast; if (!c) return;
+  if (G.frozen > 0) { G.skills.unshift(c.k); G.skills.length = Math.min(2, G.skills.length); G.cast = null; renderSkill(); return; } // dibekukan: skill batal keluar, tidak hilang
+  c.t += dt; if (c.t >= CAST) { G.cast = null; fireSkill(c.k); }
+}
+function fireSkill(k) {
+  const p = G.player, cx = p.x + p.w / 2, cy = p.y + p.h / 2; G.used++;
   SFX.skill(k); vib(30); splash(SK[k].n + '!', SK[k].col, true);
   if (k === 1) G.fx.turbo = 6;
   if (k === 4) G.fx.kuas = 7;
@@ -1155,6 +1169,7 @@ function renderSkill() {
 /* =================== EFEK =================== */
 function vib(p) { try { if (!MUTED && navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
 function pop(text, color) { if (G) G.pops.push({ x: G.player.x + .4, y: G.player.y - .5, t: 0, text, color, big: true }); }
+function bump(i, soft) { if (G) G.bumps.set(i, { t: 0, soft }); }
 function burst(x, y, color, n) {
   if (!G || RM) return;
   for (let k = 0; k < n && G.parts.length < 260; k++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 5; G.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, t: 0, life: .4 + Math.random() * .4, s: .1 + Math.random() * .14, color }); }
@@ -1178,8 +1193,8 @@ function guideHTML() {
   const k = (keys, t) => `<li><span class="ks">${keys.map(x => `<kbd${x.length > 2 ? ' class="w"' : ''}>${x}</kbd>`).join('')}</span><b>${t}</b></li>`;
   const h = (ic, t) => `<li><span class="ks"><span class="tc ${ic[1] || ''}">${ic[0]}</span></span><b>${t}</b></li>`;
   return touchMode
-    ? `<ul class="guide">${h(['◀ ▶'], 'Tahan untuk jalan')}${h(['▲', 'j'], 'Lompat. Tahan supaya lebih tinggi')}${h(['Isi bensin', 'f'], 'Bensin habis? Jawab soal')}${h(['Skill', 's'], 'Pakai skill yang kamu punya')}</ul>`
-    : `<ul class="guide">${k(['A', 'D'], 'Jalan kiri dan kanan (atau ← →)')}${k(['Spasi'], 'Lompat (atau W / ↑). Tahan supaya lebih tinggi')}${k(['E'], 'Isi bensin dengan menjawab soal')}${k(['Q'], 'Pakai skill')}${k(['1', '2', '3', '4'], 'Pilih jawaban soal')}</ul>`;
+    ? `<ul class="guide">${h(['◀ ▶'], 'Tahan untuk jalan')}${h(['▲', 'j'], 'Lompat. Tahan supaya lebih tinggi')}${h(['▲ blok', 'j'], 'Sundul blok dari bawah juga merebut')}${h(['Isi bensin', 'f'], 'Bensin habis? Jawab soal')}${h(['Skill', 's'], 'Pakai skill yang kamu punya')}</ul>`
+    : `<ul class="guide">${k(['A', 'D'], 'Jalan kiri dan kanan (atau ← →)')}${k(['Spasi'], 'Lompat (atau W / ↑). Tahan supaya lebih tinggi')}${k(['Spasi'], 'Di bawah blok: sundul untuk merebut')}${k(['E'], 'Isi bensin dengan menjawab soal')}${k(['Q'], 'Pakai skill')}${k(['1', '2', '3', '4'], 'Pilih jawaban soal')}</ul>`;
 }
 function openHelp() { $('help-body').innerHTML = guideHTML(); $('helpov').classList.remove('hidden'); input.left = input.right = false; $('help-ok').focus({ preventScroll: true }); }
 const COACH = {
@@ -1206,7 +1221,7 @@ function startGame() {
     player: makeEnt(sx, sy), fuel: META.fuel || 40, full: META.fuel || 40,
     startAt: META.startAt, endAt: META.endAt, over: false,
     painted: 0, ok: 0, answered: 0, pops: [], parts: [], rings: [], shake: 0, camX: 0, camY: 0, counts: [0, 0, 0, 0], countT: 0, autoAsked: false, lastPos: '', lastStats: '',
-    skills: [], fx: { turbo: 0, kuas: 0, lompat: 0 }, frozen: 0, stun: 0, immune: 0, seq: 0, used: 0, streak: 0, bestStreak: 0, combo: 0, comboT: 0, bestCombo: 0,
+    skills: [], cast: null, bumps: new Map(), fx: { turbo: 0, kuas: 0, lompat: 0 }, frozen: 0, stun: 0, immune: 0, seq: 0, used: 0, streak: 0, bestStreak: 0, combo: 0, comboT: 0, bestCombo: 0,
     boxes: skOn() ? makeBoxes(seed) : [], flags: isRace() ? makeFlags(seed) : [], flag: 0, fin: 0, safe: [sx, sy - .86], lead: -1, leadT: 0, clinkT: 0, lastTick: 0, t: 0, retry: []
   };
   qOrder = []; qPos = 0;
@@ -1227,7 +1242,7 @@ function moveEnt(e, dt) {
   else if (e.vx < 0) { const c = Math.floor(e.x); for (let r = r0; r <= r1; r++) if (solid(c, r)) { e.x = c + 1.0001; e.vx = 0; break; } }
   e.vy = Math.min(e.vy + GRAV * dt, 30); e.y += e.vy * dt;
   const c0 = Math.floor(e.x + .001), c1 = Math.floor(e.x + e.w - .001), was = e.ground;
-  e.ground = false; e.hit = 0;
+  e.ground = false; e.hit = 0; e.head = -1;
   if (e.vy > 0) {
     const r = Math.floor(e.y + e.h); let on = false, bad = 0, tr = false;
     for (let c = c0; c <= c1; c++) {
@@ -1241,9 +1256,25 @@ function moveEnt(e, dt) {
       if (allBad) { e.vy = -17; e.hit = 4; } else if (tr) { e.vy = -Math.sqrt(2 * GRAV * 7.3); e.hit = 5; } else { e.vy = 0; e.ground = true; }
     }
   }
-  else if (e.vy < 0) { const r = Math.floor(e.y); for (let c = c0; c <= c1; c++) if (solid(c, r)) { e.y = r + 1; e.vy = 0; break; } }
+  else if (e.vy < 0) {
+    const r = Math.floor(e.y), m = Math.floor(e.x + e.w / 2), at = c => r >= 0 && r < ROWS && c >= 0 && c < COLS ? tiles[r * COLS + c] : 0;
+    // sundul: blok di atas kepala (utamakan yang tepat di tengah). Blok hantu tersundul sambil ditembus.
+    if (at(m) === 7 && ghost(m) && r !== e.headR) { e.head = r * COLS + m; e.headR = r; }
+    for (let c = c0; c <= c1; c++) if (solid(c, r)) { e.head = at(m) && at(m) !== 7 ? r * COLS + m : c >= 0 && c < COLS && r >= 0 ? r * COLS + c : -1; e.y = r + 1; e.vy = 0; break; }
+  }
+  if (e.ground) e.headR = -1;
 }
 function footTile(e) { const c = Math.floor(e.x + e.w / 2), r = Math.floor(e.y + e.h + .01); return c >= 0 && c < COLS && r >= 0 && r < ROWS ? r * COLS + c : -1; }
+function headbutt(i) { // rebut blok dari bawah
+  const c = i % COLS, r = Math.floor(i / COLS), t = tiles[i];
+  bump(i); SFX.bonk(); burst(c + .5, r + 1, '#ffffff', 5); G.player.sq = .16;
+  if (take(i)) { ring(c + .5, r + .5, 1.1, TEAMS[ME.t].a); if (G.fx.kuas > 0) [i - 1, i + 1].forEach(j => { if (Math.floor(j / COLS) === r && take(j)) bump(j); }); }
+  else if (t === 3 || (t === 6 && !goldOpen)) clink(i);
+}
+function clink(i) {
+  if (G.clinkT > 0 || isRace()) return; G.clinkT = 1.6; SFX.clink();
+  G.pops.push({ x: i % COLS + .5, y: Math.floor(i / COLS) - .3, t: 0, text: tiles[i] === 3 ? 'Baja! Tidak bisa direbut' : 'Terkunci sampai menit akhir', color: '#4a4470' });
+}
 function take(i) {
   if (!canPaint(i) || owner[i] === ME.t) return false;
   const c = i % COLS, r = Math.floor(i / COLS);
@@ -1295,6 +1326,8 @@ function update(dt) {
     if (p.land) { p.sq = Math.min(.32, p.land * .016); burst(p.x + .4, p.y + p.h, '#ffffff', 4); }
     if (p.hit === 5) { p.sq = -.35; p.jumped = false; SFX.boing(); burst(p.x + .4, p.y + p.h, '#7dffb0', 8); }
     if (p.hit === 4) { p.jumped = false; if (G.fx.turbo <= 0) G.fuel = Math.max(0, G.fuel - 4); hudKey = ''; pop('Aduh! -4 bensin', '#ff5a1f'); SFX.bad(); shake(.45); vib(60); burst(p.x + .4, p.y + p.h, '#ff7a1a', 18); }
+    if (p.head >= 0) headbutt(p.head);
+    castStep(dt);
     const moved = Math.abs(p.x - x0);
     if (moved > 0 && G.fx.turbo <= 0) G.fuel = Math.max(0, G.fuel - moved * (isRace() ? .5 : 1));
     if (moved > 0 && G.fx.turbo > 0 && Math.random() < .5) burst(p.x + .4, p.y + .7, '#ffb01f', 1);
@@ -1308,7 +1341,7 @@ function update(dt) {
         if (t && t !== 7 && t !== 4) G.safe = [p.x, p.y];
         take(i);
         if (G.fx.kuas > 0) [i - 1, i + 1].forEach(j => { if (Math.floor(j / COLS) === Math.floor(i / COLS)) take(j); });
-        if ((t === 3 || (t === 6 && !goldOpen)) && G.clinkT <= 0 && !isRace()) { G.clinkT = 1.6; SFX.clink(); G.pops.push({ x: i % COLS + .5, y: Math.floor(i / COLS) - .3, t: 0, text: t === 3 ? 'Baja! Tidak bisa direbut' : 'Terkunci sampai menit akhir', color: '#4a4470' }); }
+        if (t === 3 || (t === 6 && !goldOpen)) clink(i);
       }
     }
     if (p.y > ROWS + 2) { [p.x, p.y] = G.safe; p.vy = p.vx = 0; G.stun = .6; if (G.fx.turbo <= 0) G.fuel = Math.max(0, G.fuel - 4); hudKey = ''; pop('Jatuh! -4 bensin', '#e11d48'); SFX.bad(); shake(.3); }
@@ -1335,6 +1368,7 @@ function update(dt) {
   OTHERS.forEach(e => { if (e.bot) return; const k = Math.min(1, dt * 12); e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; });
   G.pops.forEach(o => { o.t += dt; }); G.pops = G.pops.filter(o => o.t < (o.big ? 1.2 : .8));
   G.parts.forEach(o => { o.t += dt; o.vy += 22 * dt; o.x += o.vx * dt; o.y += o.vy * dt; }); G.parts = G.parts.filter(o => o.t < o.life);
+  G.bumps.forEach((o, i) => { o.t += dt; if (o.t > .22) G.bumps.delete(i); });
   G.rings.forEach(o => { o.t += dt; }); G.rings = G.rings.filter(o => o.t < .5);
   G.shake = Math.max(0, G.shake - dt * 1.6);
   const [tx, ty] = camTarget(), k = 1 - Math.pow(.0005, dt);
@@ -1346,7 +1380,7 @@ const fmt1 = s => Math.floor(s / 60) + ':' + (s % 60).toFixed(1).padStart(4, '0'
 setInterval(() => {
   if (!G || G.over || !R || SOLO) return;
   const p = G.player, fx = G.frozen > 0 ? 6 : G.fx.turbo > 0 ? 1 : G.fx.kuas > 0 ? 4 : G.fx.lompat > 0 ? 5 : 0;
-  const s = p.x.toFixed(2) + ',' + p.y.toFixed(2) + ',' + p.face + ',' + fx + ',' + G.seq;
+  const s = p.x.toFixed(2) + ',' + p.y.toFixed(2) + ',' + p.face + ',' + fx + ',' + G.seq + ',' + (G.cast ? G.cast.k : 0);
   if (s !== G.lastPos) { G.lastPos = s; NET.set(`${R}/pos/${PID}`, s); }
 }, 1000 / POS_HZ);
 function myStats() { const s = { n: ME.n, t: ME.t, b: G.painted, o: G.ok, a: G.answered }; if (isRace()) { s.f = G.flag; s.ft = Math.round(G.fin * 10) / 10; } return s; }
@@ -1380,9 +1414,10 @@ function startSolo(o) {
 function botStep(b, dt) {
   const e = b.e; e.fx = b.frozen > 0 ? 6 : 0; e.think = b.think > 0;
   e.sq = (e.sq || 0) * (1 - Math.min(1, dt * 12));
-  if (b.frozen > 0) { b.frozen -= dt; e.vx = 0; moveEnt(e, dt); return; }
+  if (b.frozen > 0) { b.wind = 0; e.cast = 0; b.frozen -= dt; e.vx = 0; moveEnt(e, dt); return; }
   if (b.think > 0) { b.think -= dt; e.vx = 0; moveEnt(e, dt); if (b.think <= 0) b.fuel = b.lv.tank * (.7 + Math.random() * .6); return; }
   b.dec -= dt; b.cast -= dt;
+  if (b.wind > 0) { b.wind -= dt; e.cast = 3; if (b.wind <= 0) { e.cast = 0; ring(e.x + .4, e.y + .4, 6, '#8fe3ff'); if (Math.hypot(G.player.x - e.x, G.player.y - e.y) < 6) freezeMe(PLAYERS['bot' + b.t].n); } }
   const c = Math.floor(e.x + e.w / 2), r = Math.round(e.y + e.h), at = (cc, rr) => cc < 0 || cc >= COLS || rr < 0 || rr >= ROWS ? 0 : tiles[rr * COLS + cc];
   if (e.ground && b.dec <= 0) {
     b.dec = .12; const want = (cc, rr) => { const i = rr * COLS + cc; return cc >= 0 && cc < COLS && rr >= 0 && rr < ROWS && canPaint(i) && owner[i] !== b.t; };
@@ -1403,13 +1438,14 @@ function botStep(b, dt) {
   }
   e.face = b.dir; const tv = b.dir * SPEED * b.lv.sp * (META.mode === 'kilat' ? 1.3 : 1);
   e.vx += Math.max(-60 * dt, Math.min(60 * dt, tv - e.vx));
-  const x0 = e.x; moveEnt(e, dt); b.fuel -= Math.abs(e.x - x0); if (e.hit === 4) b.fuel -= 4;
+  const x0 = e.x; moveEnt(e, dt); b.fuel -= Math.abs(e.x - x0);
+  if (e.head >= 0) { bump(e.head, true); if (canPaint(e.head) && owner[e.head] !== b.t) { owner[e.head] = b.t; burst(e.head % COLS + .5, Math.floor(e.head / COLS) + 1, TEAMS[b.t].b, 3); } } if (e.hit === 4) b.fuel -= 4;
   if (e.ground) {
     const i = footTile(e); if (i >= 0) { if (tiles[i] !== 7) b.safe = [e.x, e.y]; if (canPaint(i) && owner[i] !== b.t) { owner[i] = b.t; burst(i % COLS + .5, Math.floor(i / COLS), TEAMS[b.t].b, 3); } }
     if (b.fuel <= 0) b.think = b.lv.think * (.6 + Math.random() * .8);
   }
   if (e.y > ROWS + 2) { [e.x, e.y] = b.safe; e.vy = 0; b.dir = -b.dir; b.fuel -= 4; }
-  if (b.cast <= 0 && SOLO.lv !== 'santai') { b.cast = 3; const p = G.player; if (Math.hypot(p.x - e.x, p.y - e.y) < 6 && G.frozen <= 0 && G.immune <= 0) { b.cast = 26; ring(e.x + .4, e.y + .4, 6, '#8fe3ff'); freezeMe(PLAYERS['bot' + b.t].n); } }
+  if (b.cast <= 0 && SOLO.lv !== 'santai') { b.cast = 3; const p = G.player; if (Math.hypot(p.x - e.x, p.y - e.y) < 6 && G.frozen <= 0 && G.immune <= 0) { b.cast = 26; b.wind = CAST + .15; } }
 }
 
 /* =================== RENDER =================== */
@@ -1485,7 +1521,7 @@ function draw() {
   const c0 = Math.max(0, Math.floor(cx)), c1 = Math.min(COLS - 1, Math.ceil(cx + VIEWC)), r0 = Math.max(0, Math.floor(cy)), r1 = Math.min(ROWS - 1, Math.ceil(cy + H / T));
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const i = r * COLS + c, t = tiles[i]; if (!t || t === 2) continue;
-    const x = (c - cx) * T, y = (r - cy) * T, o = owner[i], ow = o >= 0 && o < 4;
+    const bp = G.bumps.get(i), x = (c - cx) * T, y = (r - cy) * T - (bp ? Math.sin(Math.min(1, bp.t / .22) * Math.PI) * T * (bp.soft ? .14 : .26) : 0), o = owner[i], ow = o >= 0 && o < 4;
     if (t === 1) ctx.drawImage(ow ? sprites.t[o] : sprites.n, x, y, T + .5, T + .5);
     else if (t === 3) ctx.drawImage(sprites.baja, x, y, T + .5, T + .5);
     else if (t === 6) { if (goldOpen && !ow && !RM) { ctx.fillStyle = `rgba(255,214,64,${.25 + .2 * Math.sin(tm * 6)})`; rr(ctx, x - T * .14, y - T * .14, T * 1.28, T * 1.28, T * .3); ctx.fill(); } ctx.drawImage(ow ? sprites.te[o] : goldOpen ? sprites.emas : sprites.kunci, x, y, T + .5, T + .5); }
@@ -1495,9 +1531,10 @@ function draw() {
       else { const g = ctx.createLinearGradient(0, y, 0, y + T); g.addColorStop(0, '#ffd23f'); g.addColorStop(.35, '#ff7a1a'); g.addColorStop(1, '#c2261b'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y + T); for (let k = 0; k <= 6; k++) ctx.lineTo(x + k * T / 6, y + T * (.22 + .1 * Math.sin(tm * 3 + (c + k / 6) * 2.6))); ctx.lineTo(x + T + .5, y + T); ctx.closePath(); ctx.fill(); }
     }
     else if (t === 5) { ctx.fillStyle = '#3b3560'; rr(ctx, x + T * .08, y + T * .45, T * .84, T * .55, T * .1); ctx.fill(); ctx.strokeStyle = '#c9c3ea'; ctx.lineWidth = T * .07; ctx.beginPath(); ctx.moveTo(x + T * .25, y + T * .9); ctx.lineTo(x + T * .7, y + T * .72); ctx.lineTo(x + T * .3, y + T * .55); ctx.lineTo(x + T * .7, y + T * .36); ctx.stroke(); const g = ctx.createLinearGradient(x, 0, x + T, 0); g.addColorStop(0, '#12c48b'); g.addColorStop(1, '#7dffb0'); ctx.fillStyle = g; rr(ctx, x, y, T, T * .32, T * .14); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, T * .04); ctx.stroke(); }
+    if (bp) { ctx.fillStyle = `rgba(255,255,255,${.5 * (1 - bp.t / .22)})`; rr(ctx, x, y, T, T, T * .18); ctx.fill(); }
   }
   if (gy < H && !MAP.void) { const d = ctx.createLinearGradient(0, gy, 0, H); d.addColorStop(0, th.soil[0]); d.addColorStop(1, th.soil[1]); ctx.fillStyle = d; ctx.fillRect(-20, gy, W + 40, H - gy + 20); }
-  if (MAP.void) { const vy = Math.max((ROWS - 1 - cy) * T + T * .3, H - T * 1.6), d = ctx.createLinearGradient(0, vy - T, 0, vy + T); d.addColorStop(0, 'rgba(255,255,255,0)'); d.addColorStop(1, 'rgba(255,255,255,.95)'); ctx.fillStyle = d; ctx.fillRect(-20, vy - T, W + 40, H - vy + T + 20); }
+  if (MAP.void) { const vy = Math.max((ROWS - 1 - cy) * T + T * .3, H - T * 1.6), d = ctx.createLinearGradient(0, vy - T, 0, vy + T); d.addColorStop(0, 'rgba(255,255,255,0)'); d.addColorStop(1, 'rgba(255,255,255,.95)'); ctx.fillStyle = d; ctx.fillRect(-20, vy - T, W + 40, H - vy + T + 20); drawChasm(cx, cy, tm); }
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const i = r * COLS + c; if (tiles[i] !== 2 || (c > 0 && tiles[i - 1] === 2)) continue;
     const x = (c - cx) * T, y = (r - cy) * T, top = r === 0 || tiles[i - COLS] !== 2;
@@ -1528,6 +1565,37 @@ function draw() {
   G.parts.forEach(o => { ctx.globalAlpha = 1 - o.t / o.life; ctx.fillStyle = o.color; const s = o.s * T; ctx.fillRect((o.x - cx) * T - s / 2, (o.y - cy) * T - s / 2, s, s); }); ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
   G.pops.forEach(o => { const lf = o.big ? 1.2 : .8, a = Math.min(1, (lf - o.t) / lf * 2), sc = o.big ? .5 : .42, y = (o.y - cy - o.t * 1.2) * T; let x = (o.x - cx) * T; ctx.globalAlpha = a; ctx.font = `${Math.round(T * sc)}px "Lilita One", sans-serif`; const hw = ctx.measureText(o.text).width / 2 + 6; x = Math.max(hw, Math.min(W - hw, x)); ctx.lineJoin = 'round'; ctx.lineWidth = T * .13; ctx.strokeStyle = '#fff'; ctx.strokeText(o.text, x, y); ctx.fillStyle = o.color; ctx.fillText(o.text, x, y); ctx.globalAlpha = 1; });
+}
+// Jurang: kabut merah, rambu, dan panah turun di setiap celah yang bikin jatuh.
+function chasms() {
+  if (MAP.gaps) return MAP.gaps; const g = [], r = ROWS - 2; let a = -1;
+  for (let c = 0; c <= COLS; c++) { const open = c < COLS && !tiles[r * COLS + c]; if (open && a < 0) a = c; if (!open && a >= 0) { g.push([a, c - 1, 0]); a = -1; } if (c < COLS && tiles[r * COLS + c] === 7) g.push([c, c, 1]); }
+  return MAP.gaps = g;
+}
+function drawChasm(cx, cy, tm) {
+  const pulse = .5 + .5 * Math.sin(tm * 4);
+  chasms().forEach(([a, b, gh]) => { // gh: di bawah blok hantu, cukup kabut merah
+    const y = (ROWS - 2 + gh - cy) * T, x = (a - cx) * T, w = (b - a + 1) * T; if (x > W + T || x + w < -T) return; const m = x + w / 2;
+    const g = ctx.createLinearGradient(0, y, 0, y + T * 1.9); g.addColorStop(0, 'rgba(225,29,72,0)'); g.addColorStop(1, `rgba(225,29,72,${.5 + .2 * pulse})`); ctx.fillStyle = g; ctx.fillRect(x, y, w, Math.max(T * 2.2, H - y));
+    if (gh) return;
+    // panah turun
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = T * .11; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let k = 0; k < 2; k++) { const u = RM ? k * .5 : (tm * .8 + k * .5) % 1, ay = y + T * (1.05 + u * .55); ctx.globalAlpha = RM ? .9 : Math.sin(u * Math.PI); [m - T * .95, m + T * .95].forEach(ax => { if (w < T * 2.5) return; ctx.beginPath(); ctx.moveTo(ax - T * .2, ay); ctx.lineTo(ax, ay + T * .2); ctx.lineTo(ax + T * .2, ay); ctx.stroke(); }); }
+    ctx.globalAlpha = 1;
+    // rambu
+    const s = T * (.5 + .04 * pulse), sy = y + T * .88; ctx.beginPath(); ctx.moveTo(m, sy - s); ctx.lineTo(m + s, sy + s * .72); ctx.lineTo(m - s, sy + s * .72); ctx.closePath(); ctx.lineWidth = T * .14; ctx.strokeStyle = '#1b1446'; ctx.stroke(); ctx.fillStyle = '#ffc21a'; ctx.fill();
+    ctx.fillStyle = '#1b1446'; rr(ctx, m - T * .055, sy - s * .42, T * .11, s * .62, T * .05); ctx.fill(); ctx.beginPath(); ctx.arc(m, sy + s * .45, T * .065, 0, 7); ctx.fill();
+    ctx.lineCap = 'butt';
+  });
+}
+// Simbol skill di atas kepala. u<0: skill yang dipegang (kecil). u 0..1: sedang dikeluarkan (membesar, ada lingkar isi).
+const SKP = {};
+function drawSkillMark(k, x, y, u) {
+  if (!SK[k]) return; const on = u >= 0, r = T * (on ? .34 + .24 * Math.min(1, u * 3) : .25), cy = y - r - T * .06;
+  if (on) { ctx.globalAlpha = .35; ctx.fillStyle = SK[k].col; ctx.beginPath(); ctx.arc(x, cy, r * (1.35 + .15 * Math.sin(u * 20)), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.fillStyle = SK[k].col; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, T * .05); ctx.beginPath(); ctx.arc(x, cy, r, 0, 7); ctx.fill(); ctx.stroke();
+  if (on) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = T * .1; ctx.beginPath(); ctx.arc(x, cy, r + T * .06, -Math.PI / 2, -Math.PI / 2 + Math.min(1, u) * 6.283); ctx.stroke(); }
+  ctx.save(); ctx.translate(x, cy); const z = r * 1.3 / 24; ctx.scale(z, z); ctx.translate(-12, -12); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(SKP[k] || (SKP[k] = new Path2D(SK[k].p))); ctx.restore();
 }
 function drawHat(c, h, x, y, w) { // x,y = tengah atas kepala, w = lebar badan
   if (!h) return; c.save(); c.translate(x, y); const u = w / 10; c.lineWidth = Math.max(1.2, u * .35); c.lineJoin = 'round'; c.strokeStyle = 'rgba(27,20,70,.75)';
@@ -1563,6 +1631,8 @@ function drawChar(e, info, me) {
   const tw = ctx.measureText(label).width + T * .36, th = Math.max(16, T * .42), ty = y - th - T * (info.h ? .46 : .14);
   rr(ctx, x + bw / 2 - tw / 2, ty, tw, th, th / 2); ctx.fillStyle = tm.tag; ctx.fill();
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x + bw / 2, ty + th / 2 + .5); ctx.textBaseline = 'alphabetic';
+  if (me) { if (G.cast) drawSkillMark(G.cast.k, x + bw / 2, ty, G.cast.t / CAST); else if (G.skills.length && !G.over) drawSkillMark(G.skills[0], x + bw / 2, ty, -1); }
+  else if (e.cast) { e.castT = (e.castT || 0) + .016; drawSkillMark(e.cast, x + bw / 2, ty, Math.min(1, e.castT / CAST)); } else e.castT = 0;
 }
 function mapThumb(cv, id) {
   const m = MAPS[id], w = 264, h = 132, c = cv.getContext('2d'); cv.width = w; cv.height = h;
@@ -1593,6 +1663,20 @@ function hud() {
 }
 
 /* =================== QUESTIONS (MURID) =================== */
+// Lanjut otomatis setelah menjawab: hitung mundur tampil di tombolnya. Menunggu dulu kalau hadiah skill belum dipilih.
+let autoT = null;
+function stopAuto() { clearInterval(autoT); autoT = null; }
+function autoNext(sec) {
+  stopAuto(); const full = G.fuel >= G.full - .01, b = full ? $('q-back') : $('q-more'); let w = sec;
+  const lab = () => { $('q-more').innerHTML = keyLab('Soal lagi', full ? 0 : Math.ceil(w), 'Enter'); $('q-back').innerHTML = keyLab('Kembali main', full ? Math.ceil(w) : 0, 'Esc'); };
+  lab();
+  autoT = setInterval(() => {
+    if (!Q || !Q.done || !$('helpov').classList.contains('hidden')) return;
+    if (!$('q-gift').classList.contains('hidden') && $('q-gift').querySelector('button')) return;
+    w -= .1; lab(); if (w <= 0) { stopAuto(); b.click(); }
+  }, 100);
+}
+const keyLab = (t, n, key) => t + (n ? ` <span class="cdn">${n}</span>` : '') + (touchMode ? '' : ` <kbd>${key}</kbd>`);
 let qOrder = [], qPos = 0, Q = null, qTimer = null, waitTimer = null, qCount = 0;
 function nextQ() {
   qCount++;
@@ -1614,7 +1698,8 @@ function fuelPips() {
   $('q-pips-lbl').textContent = n + ' dari 4 bagian bensin';
 }
 function showQ(auto) {
-  clearInterval(qTimer); clearInterval(waitTimer);
+  clearInterval(qTimer); clearInterval(waitTimer); stopAuto();
+  $('q-more').innerHTML = keyLab('Soal lagi', 0, 'Enter'); $('q-back').innerHTML = keyLab('Kembali main', 0, 'Esc');
   const it = nextQ();
   Q = { it, done: false, t: 20 };
   fuelPips();
@@ -1642,13 +1727,14 @@ function answer(i) {
     if (skOn() && G.streak % 2 === 0) offerGift();
     fb.className = 'fb ok'; fb.textContent = (G.streak > 2 ? G.streak + 'x beruntun! ' : '') + (full ? 'Benar! Bensin penuh, ayo ' + (isRace() ? 'kejar bendera!' : 'rebut wilayah!') : 'Benar! Bensin bertambah 1/4.');
     if (!full) $('q-more').classList.remove('hidden');
+    autoNext(full ? 1.6 : 2);
   } else {
     SFX.bad(); G.streak = 0; G.retry.push({ i: Q.it.i, at: qCount + 4 });
     const right = 'ABCD'[Q.it.c] + '. ' + Q.it.o[Q.it.c];
     let w = 3; fb.className = 'fb bad';
     const msg = () => { fb.textContent = (i < 0 ? 'Waktu habis. ' : 'Belum tepat. ') + 'Jawaban benar: ' + right + (w > 0 ? ` · tunggu ${w}` : ''); };
     msg(); $('q-back').disabled = true;
-    waitTimer = setInterval(() => { w--; msg(); if (w <= 0) { clearInterval(waitTimer); $('q-back').disabled = false; $('q-more').classList.remove('hidden'); } }, 1000);
+    waitTimer = setInterval(() => { w--; msg(); if (w <= 0) { clearInterval(waitTimer); $('q-back').disabled = false; $('q-more').classList.remove('hidden'); autoNext(4); } }, 1000);
   }
 }
 function offerGift() {
@@ -1660,7 +1746,7 @@ function offerGift() {
 }
 function closeQ() {
   const g = $('q-gift').querySelector('button'); if (g && Q && Q.done && G && !G.over && !$('q-gift').classList.contains('hidden')) g.click(); // belum memilih: otomatis dapat yang pertama
- clearInterval(qTimer); clearInterval(waitTimer); Q = null; $('qov').classList.add('hidden'); if (G) G.autoAsked = G.fuel <= .001; }
+ stopAuto(); clearInterval(qTimer); clearInterval(waitTimer); Q = null; $('qov').classList.add('hidden'); if (G) G.autoAsked = G.fuel <= .001; }
 $('q-more').addEventListener('click', () => { const g = $('q-gift').querySelector('button'); if (g && !$('q-gift').classList.contains('hidden')) g.click(); if (G.fuel >= G.full - .01) closeQ(); else showQ(false); });
 $('q-back').addEventListener('click', closeQ);
 
@@ -1799,7 +1885,8 @@ window.addEventListener('keydown', e => {
     else if (Q && Q.done && !e.repeat) {
       const gb = $('q-gift').classList.contains('hidden') ? [] : $('q-gift').querySelectorAll('button');
       if (gb.length && (k === '1' || k === '2')) { e.preventDefault(); gb[+k - 1].click(); }
-      else if (k === 'enter' && document.activeElement.tagName !== 'BUTTON') { e.preventDefault(); if (!$('q-more').classList.contains('hidden')) $('q-more').click(); else if (!$('q-back').disabled) closeQ(); }
+      else if (k === 'enter' || k === ' ') { e.preventDefault(); if (!$('q-more').classList.contains('hidden')) $('q-more').click(); else if (!$('q-back').disabled) closeQ(); }
+      else if ((k === 'e' || k === 'backspace') && !$('q-back').disabled) { e.preventDefault(); closeQ(); }
     }
     if (k === 'escape' && !$('q-back').disabled) closeQ();
     return;
