@@ -468,7 +468,7 @@ table.rep{width:100%;border-collapse:collapse;font-size:15px}
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16"/><path d="M3 21h13"/><path d="M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg>
         Bensin<span class="segs"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></span><span class="num"></span>
       </div>
-      <div class="right"><span class="time" id="h-time">00:00</span><button class="icon-btn txt" id="b-help" type="button" aria-label="Cara main">?</button><button class="icon-btn" id="b-mute" type="button" aria-label="Matikan suara" aria-pressed="false"><svg id="i-snd" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1b1446" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path id="i-wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path id="i-x" d="M16 9l6 6M22 9l-6 6" style="display:none"/></svg></button><button class="icon-btn txt hidden" id="b-quit" type="button" aria-label="Keluar dari permainan">×</button></div>
+      <div class="right"><span class="time" id="h-time">00:00</span><button class="icon-btn txt" id="b-help" type="button" aria-label="Cara main">?</button><button class="icon-btn" id="b-mute" type="button" aria-label="Matikan suara dan musik" aria-pressed="false"><svg id="i-snd" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1b1446" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path id="i-wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path id="i-x" d="M16 9l6 6M22 9l-6 6" style="display:none"/></svg></button><button class="icon-btn txt hidden" id="b-quit" type="button" aria-label="Keluar dari permainan">×</button></div>
     </div>
     <div class="terr" id="h-terr" role="img" aria-label="Wilayah tiap tim"></div>
   </div>
@@ -915,12 +915,12 @@ const SFX = {
   end() { [784, 659, 784, 1046, 1318].forEach((f, i) => tone(f, .25, 'triangle', .14, i * .12)); }
 };
 
-/* =================== MUSIC (guru laptop only; original chiptune loop) =================== */
+/* =================== MUSIK (semua perangkat; ketukan disamakan lewat jam server) =================== */
 const MUSIC = (() => {
   const LEAD = [72,0,76,0,79,0,76,0,81,0,79,0,76,0,74,0, 72,0,76,0,81,0,84,0,81,0,79,0,76,0,0,0,
                 77,0,81,0,84,0,81,0,79,0,76,0,74,0,72,0, 74,0,79,0,83,0,79,0,81,0,79,0,76,0,74,0];
   const BASS = [48, 45, 41, 43];
-  let on = false, timer = null, step = 0, next = 0, bpm = 132, out = null, noiseBuf = null;
+  let on = false, timer = null, step = 0, next = 0, bpm = 132, key = '', out = null, noiseBuf = null;
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
   function note(f, t, d, type, v) { const a = AC, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .03); }
   function kick(t) { const a = AC, o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + .12); g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.0001, t + .14); o.connect(g); g.connect(out); o.start(t); o.stop(t + .16); }
@@ -943,9 +943,16 @@ const MUSIC = (() => {
     }
   }
   return {
-    start() { const a = ac(); if (!a || on) return; on = true; out = a.createGain(); out.gain.value = .7; out.connect(a.destination); next = a.currentTime + .05; step = 0; timer = setInterval(sched, 25); },
-    stop() { on = false; clearInterval(timer); if (out) { try { out.disconnect(); } catch (e) {} out = null; } },
-    fast(f) { bpm = f ? 168 : 132; },
+    // Dipanggil terus selama main. Mulai di ketukan yang sama di semua HP, lalu ngebut di 30 detik terakhir.
+    at(now, startAt, endAt, vol) {
+      const a = AC; if (!a || a.state !== 'running' || now < startAt) { if (on) this.stop(); return; }
+      const hot = endAt - 30000, f = now >= hot, base = f ? Math.max(hot, startAt) : startAt, k = base + '|' + f;
+      if (on && k === key && next > a.currentTime - .25) return;
+      this.stop(); on = true; key = k; bpm = f ? 168 : 132;
+      const spb = 60 / bpm / 4, el = (now - base) / 1000; step = Math.ceil(el / spb); next = a.currentTime + step * spb - el;
+      out = a.createGain(); out.gain.value = vol; out.connect(a.destination); timer = setInterval(sched, 25);
+    },
+    stop() { if (!on) return; on = false; clearInterval(timer); if (out) { try { out.disconnect(); } catch (e) {} out = null; } },
     get on() { return on; }
   };
 })();
@@ -1070,7 +1077,7 @@ function renderMates() {
 }
 function onMeta() {
   if (META.status === 'lobby') {
-    if (G) { G = null; OTHERS.clear(); buildLevel(META.map || 'padang'); }
+    if (G) { G = null; MUSIC.stop(); OTHERS.clear(); buildLevel(META.map || 'padang'); }
     ['resov', 'qov', 'cd', 'helpov', 'splash', 'coach'].forEach(i => $(i).classList.add('hidden')); closeQ();
     measureTouch(); show('s-lobby'); const m = MAPS[META.map] || MAPS.padang, md = MODES[META.mode] || MODES.klasik;
     mapThumb($('l-map'), MAPS[META.map] ? META.map : 'padang'); $('l-mapn').textContent = m.name; $('l-mapd').textContent = md.d; $('l-mode').textContent = `Ronde ${META.round || 1} · Mode ${md.n}`; $('l-guide').innerHTML = guideHTML();
@@ -1221,7 +1228,7 @@ function startGame() {
     player: makeEnt(sx, sy), fuel: META.fuel || 40, full: META.fuel || 40,
     startAt: META.startAt, endAt: META.endAt, over: false,
     painted: 0, ok: 0, answered: 0, pops: [], parts: [], rings: [], shake: 0, camX: 0, camY: 0, counts: [0, 0, 0, 0], countT: 0, autoAsked: false, lastPos: '', lastStats: '',
-    skills: [], cast: null, bumps: new Map(), fx: { turbo: 0, kuas: 0, lompat: 0 }, frozen: 0, stun: 0, immune: 0, seq: 0, used: 0, streak: 0, bestStreak: 0, combo: 0, comboT: 0, bestCombo: 0,
+    skills: [], cast: null, bumps: new Map(), hits: 0, fx: { turbo: 0, kuas: 0, lompat: 0 }, frozen: 0, stun: 0, immune: 0, seq: 0, used: 0, streak: 0, bestStreak: 0, combo: 0, comboT: 0, bestCombo: 0,
     boxes: skOn() ? makeBoxes(seed) : [], flags: isRace() ? makeFlags(seed) : [], flag: 0, fin: 0, safe: [sx, sy - .86], lead: -1, leadT: 0, clinkT: 0, lastTick: 0, t: 0, retry: []
   };
   qOrder = []; qPos = 0;
@@ -1265,6 +1272,17 @@ function moveEnt(e, dt) {
   if (e.ground) e.headR = -1;
 }
 function footTile(e) { const c = Math.floor(e.x + e.w / 2), r = Math.floor(e.y + e.h + .01); return c >= 0 && c < COLS && r >= 0 && r < ROWS ? r * COLS + c : -1; }
+// Kena lava/duri 3x beruntun tanpa sempat berdiri: pindahkan ke tempat aman terdekat, supaya tidak memantul terus saat bensin habis.
+function safeSpot(x, y) {
+  let best = null, bd = 1e9;
+  (MAP.safe || (MAP.safe = standSpots().filter(([c, r]) => tiles[r * COLS + c - 2] !== 4 && tiles[r * COLS + c + 2] !== 4))).forEach(s => { const d = Math.abs(s[0] - x) + Math.abs(s[1] - y) * 1.5; if (d < bd) { bd = d; best = s; } });
+  return best;
+}
+function rescue() {
+  const p = G.player, s = safeSpot(p.x, p.y + p.h); G.hits = 0; if (!s) return;
+  burst(p.x + .4, p.y + .4, '#ffffff', 12); p.x = s[0] + .11; p.y = s[1] - p.h; p.vx = p.vy = 0; p.jumped = false; p.ground = false; G.safe = [p.x, p.y]; G.autoAsked = false; hudKey = '';
+  ring(p.x + .4, p.y + .4, 1.6, '#7dffb0'); SFX.up(); splash('Kamu diselamatkan!', '#1fbf5a', true);
+}
 function headbutt(i) { // rebut blok dari bawah
   const c = i % COLS, r = Math.floor(i / COLS), t = tiles[i];
   bump(i); SFX.bonk(); burst(c + .5, r + 1, '#ffffff', 5); G.player.sq = .16;
@@ -1297,6 +1315,7 @@ function leadCheck(now) {
 function update(dt) {
   if (!G) return;
   const now = NET.now();
+  if (!SOLO_HOST()) { if (G.over || MUTED || document.hidden) MUSIC.stop(); else MUSIC.at(now, G.startAt, G.endAt, .45); }
   const p = G.player, qOpen = !$('qov').classList.contains('hidden') || !$('helpov').classList.contains('hidden');
   const before = now < G.startAt; G.t += dt;
   if (before) {
@@ -1328,6 +1347,7 @@ function update(dt) {
     if (p.hit === 4) { p.jumped = false; if (G.fx.turbo <= 0) G.fuel = Math.max(0, G.fuel - 4); hudKey = ''; pop('Aduh! -4 bensin', '#ff5a1f'); SFX.bad(); shake(.45); vib(60); burst(p.x + .4, p.y + p.h, '#ff7a1a', 18); }
     if (p.head >= 0) headbutt(p.head);
     castStep(dt);
+    if (p.ground) G.hits = 0; else if (p.hit === 4 && ++G.hits >= 3) rescue();
     const moved = Math.abs(p.x - x0);
     if (moved > 0 && G.fx.turbo <= 0) G.fuel = Math.max(0, G.fuel - moved * (isRace() ? .5 : 1));
     if (moved > 0 && G.fx.turbo > 0 && Math.random() < .5) burst(p.x + .4, p.y + .7, '#ffb01f', 1);
@@ -1392,6 +1412,7 @@ setInterval(() => {
 
 /* =================== MAIN SENDIRI (bot) =================== */
 let SOLO = null;
+const SOLO_HOST = () => !!HOST; // layar guru mengatur musiknya sendiri
 const BOTLV = { santai: { sp: .55, tank: 14, think: 11 }, normal: { sp: .74, tank: 21, think: 7 }, jago: { sp: .95, tank: 32, think: 4.4 } };
 const BOTN = ['Bimo', 'Sari', 'Tegar'];
 const soloNet = () => { const ok = async () => {}; return { init: ok, now: () => Date.now(), get: async () => null, set: ok, update: ok, remove: ok, push: ok, on: () => () => {}, onChild: () => () => {}, onDisconnect: ok }; };
@@ -1439,7 +1460,7 @@ function botStep(b, dt) {
   e.face = b.dir; const tv = b.dir * SPEED * b.lv.sp * (META.mode === 'kilat' ? 1.3 : 1);
   e.vx += Math.max(-60 * dt, Math.min(60 * dt, tv - e.vx));
   const x0 = e.x; moveEnt(e, dt); b.fuel -= Math.abs(e.x - x0);
-  if (e.head >= 0) { bump(e.head, true); if (canPaint(e.head) && owner[e.head] !== b.t) { owner[e.head] = b.t; burst(e.head % COLS + .5, Math.floor(e.head / COLS) + 1, TEAMS[b.t].b, 3); } } if (e.hit === 4) b.fuel -= 4;
+  if (e.head >= 0) { bump(e.head, true); if (canPaint(e.head) && owner[e.head] !== b.t) { owner[e.head] = b.t; burst(e.head % COLS + .5, Math.floor(e.head / COLS) + 1, TEAMS[b.t].b, 3); } } if (e.ground) b.hits = 0; else if (e.hit === 4) { b.fuel -= 4; b.hits = (b.hits || 0) + 1; if (b.hits >= 3) { const s = safeSpot(e.x, e.y + e.h); b.hits = 0; if (s) { e.x = s[0] + .11; e.y = s[1] - e.h; e.vx = e.vy = 0; } } }
   if (e.ground) {
     const i = footTile(e); if (i >= 0) { if (tiles[i] !== 7) b.safe = [e.x, e.y]; if (canPaint(i) && owner[i] !== b.t) { owner[i] = b.t; burst(i % COLS + .5, Math.floor(i / COLS), TEAMS[b.t].b, 3); } }
     if (b.fuel <= 0) b.think = b.lv.think * (.6 + Math.random() * .8);
@@ -1871,7 +1892,7 @@ $('b-help').addEventListener('click', openHelp); $('help-ok').addEventListener('
 $('b-quit').addEventListener('click', leave);
 function syncMute() {
   $('b-mute').setAttribute('aria-pressed', String(MUTED));
-  $('b-mute').setAttribute('aria-label', MUTED ? 'Nyalakan suara' : 'Matikan suara');
+  $('b-mute').setAttribute('aria-label', MUTED ? 'Nyalakan suara dan musik' : 'Matikan suara dan musik');
   $('i-wave').style.display = MUTED ? 'none' : ''; $('i-x').style.display = MUTED ? '' : 'none';
 }
 $('b-mute').addEventListener('click', () => { MUTED = !MUTED; LS.set('rw.mute', MUTED ? '1' : '0'); syncMute(); if (!MUTED) { ac(); SFX.paint(); } });
@@ -2089,7 +2110,7 @@ function syncMusicBtn() {
 $('gp-music').addEventListener('click', () => {
   const H = HOST; if (!H) return;
   H.music = !H.music; LS.set('rw.music', H.music ? '1' : '0'); syncMusicBtn();
-  if (!H.music) MUSIC.stop(); else if (H.meta.status === 'play' && NET.now() >= H.meta.startAt) MUSIC.start();
+  if (!H.music) MUSIC.stop();
 });
 function renderHostBars(el) {
   const n = HOST.meta.teams, race = isRace();
@@ -2114,8 +2135,8 @@ setInterval(() => {
     } else {
       const left = (H.meta.endAt - now) / 1000;
       $('gp-timer').textContent = fmt(left);
-      if (H.lastBeep !== 0) { H.lastBeep = 0; SFX.go(); if (H.music) MUSIC.start(); }
-      MUSIC.fast(left <= 30);
+      if (H.lastBeep !== 0) { H.lastBeep = 0; SFX.go(); }
+      if (H.music) MUSIC.at(now, H.meta.startAt, H.meta.endAt, .7); else MUSIC.stop();
       if (!H.gold && !isRace() && now >= goldTime(H.meta.startAt, H.meta.endAt)) { H.gold = goldOpen = true; SFX.gold(); splash('Blok emas terbuka! Nilainya 3', '#ffbf00'); }
       if (isRace() && !H.endSent) { const on = Object.entries(H.players).filter(([, p]) => p.on !== false); if (on.length && on.every(([k]) => H.stats[k] && H.stats[k].f >= FLAGS)) { H.endSent = true; NET.update(H.R, { 'meta/status': 'end' }); } }
     }
@@ -2226,7 +2247,7 @@ function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now;
 })();
 requestAnimationFrame(frame);
 // expose for testing
-window.__rw = { MAPS, tiles, PV, PLAYERS_: PLAYERS, get BOTS() { return BOTS; }, get META() { return META; }, get COLS() { return COLS; }, get ROWS() { return ROWS; }, get total() { return paintTotal; }, buildLevel, moveEnt, makeEnt, standSpots, countOwners, update, addSkill, useSkill, startSolo, get goldOpen() { return goldOpen; }, set goldOpen(v) { goldOpen = v; }, parse: () => parseQuestions(SAMPLE).qs, get G() { return G; }, get HOST() { return HOST; }, get Q() { return Q; }, OTHERS, PLAYERS, owner };
+window.__rw = { MAPS, tiles, PV, PLAYERS_: PLAYERS, get BOTS() { return BOTS; }, get META() { return META; }, get COLS() { return COLS; }, get ROWS() { return ROWS; }, get total() { return paintTotal; }, buildLevel, moveEnt, makeEnt, standSpots, countOwners, update, addSkill, useSkill, startSolo, get goldOpen() { return goldOpen; }, set goldOpen(v) { goldOpen = v; }, parse: () => parseQuestions(SAMPLE).qs, get G() { return G; }, get HOST() { return HOST; }, MUSIC, get AC() { return AC; }, get Q() { return Q; }, OTHERS, PLAYERS, owner };
 </script>
 </body>
 </html>
