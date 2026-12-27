@@ -47,6 +47,8 @@ export class Game {
     this.qSet = q; let t = q; if (q === 'auto') { const g = this.gpu || ''; t = /swiftshader|llvmpipe|basic render|mali|adreno|powervr/i.test(g) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 700) ? 'hemat' : /nvidia|geforce|rtx|radeon rx|apple m\d|arc/i.test(g) ? 'tinggi' : 'sedang'; }
     this.tier = t; this.Q = Object.assign(this.Q || {}, TIERS[t]); if (!first) { this.post.scale = 1; this.resize(); } this.ft = [];
   }
+  // geser gambar ke bawah (bagian dari tinggi layar) supaya balon tidak tertutup soal di HP
+  shiftView(k) { const c = this.cam, o = Math.round(k * this.vh); if ((this.vOff || 0) === o && this.vKey === this.vw + 'x' + this.vh) return; this.vOff = o; this.vKey = this.vw + 'x' + this.vh; if (o) c.setViewOffset(this.vw, this.vh, 0, -o, this.vw, this.vh); else c.clearViewOffset(); }
   resize() { const w = Math.max(2, this.cv.clientWidth), h = Math.max(2, this.cv.clientHeight); this.vw = w; this.vh = h; this.cam.aspect = w / h; this.port = w / h < .8; this.post.size(w, h, this.Q); this.cam.updateProjectionMatrix(); }
   jet(team, enemy) { const k = enemy ? 'e' : team, pool = this.jets[k] || (this.jets[k] = []); let j = pool.find(x => !x.userData.used); if (!j) { j = makeJet(team, enemy); this.sc.add(j); pool.push(j); } j.userData.used = true; j.visible = true; return j; }
   drop(j) { if (j) { j.userData.used = false; j.visible = false; } }
@@ -60,7 +62,7 @@ export class Game {
     if (o.mode === 'menu') { this.menu = [0, 1, 2].map(i => ({ j: this.jet([1, 0, 2][i]), i })); }
     this.shot = null; this.rib.forEach(r => r.clear());
   }
-  stop() { if (this.me) this.drop(this.me.jet); this.me = null; (this.menu || []).forEach(m => this.drop(m.j)); this.menu = null; this.others.forEach(x => { this.drop(x.jet); if (x.tag) x.tag.remove(); }); this.others.clear(); (this.foes || []).forEach(f => this.drop(f.jet)); this.foes = []; (this.mis || []).forEach(m => this.sc.remove(m.g)); this.mis = []; this.flames = []; (this.balls || []).forEach(b => { b.visible = false; }); this.q = null; this.mode = null; engine(false); music(false); if (this.post) this.post.hurt = 0; this.ui.labels(null); this.ui.lock(null); this.ui.warn(null); }
+  stop() { this.shiftView(0); if (this.me) this.drop(this.me.jet); this.me = null; (this.menu || []).forEach(m => this.drop(m.j)); this.menu = null; this.others.forEach(x => { this.drop(x.jet); if (x.tag) x.tag.remove(); }); this.others.clear(); (this.foes || []).forEach(f => this.drop(f.jet)); this.foes = []; (this.mis || []).forEach(m => this.sc.remove(m.g)); this.mis = []; this.flames = []; (this.balls || []).forEach(b => { b.visible = false; }); this.q = null; this.mode = null; engine(false); music(false); if (this.post) this.post.hurt = 0; this.ui.labels(null); this.ui.lock(null); this.ui.warn(null); }
   setOther(id, p) { let x = this.others.get(id); if (!p) { if (x) { this.drop(x.jet); if (x.tag) x.tag.remove(); this.others.delete(id); } return; } if (!x) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; x = { u: p.u || 0, y: p.y || 70, vu: 0, lead: 0, h, slot: this.others.size }; this.others.set(id, x); } Object.assign(x, { n: p.n, t: p.t, tu: p.u, ty: p.y, tl: p.lead || 0, dead: p.dead, on: true }); }
   pop(id) { const x = this.others.get(id); if (x && x.jet && x.jet.visible) this.P.confetti(x.jet.position, -TUNE.speed * .9, [[1, .85, .3], [1, 1, .9]]); }
 
@@ -105,7 +107,7 @@ export class Game {
     // kamera
     const c = this.cam, sh = this.reduce ? 0 : m.shake; m.shake = Math.max(0, m.shake - dt * 1.9); const cs = s - 31 - m.boost * 5; this.cu = damp(this.cu, m.u * .86, 5.5, dt); this.cy = damp(this.cy, m.y, 7.5, dt);
     c.position.set(cx(cs) + this.cu + rs() * sh * .9, this.cy + 9.5 + rs() * sh * .9, -(cs - this.origin)); const gc = groundAt(this.cu, cs); if (c.position.y < gc + 4) c.position.y = gc + 4; v1.set(cx(s + 95) + this.cu * .95 + m.vu * .06, this.cy * .84 + 13, -(s + 95 - this.origin)); c.up.set(Math.sin(-m.vu * .0011), 1, 0); c.lookAt(v1); const fov = (this.port ? 72 : 57) + m.boost * 9; if (Math.abs(c.fov - fov) > .05) { c.fov = fov; c.updateProjectionMatrix(); }
-    this.camS = cs; U.uJet.value.set(j.position.x, j.position.y, j.position.z, 1); c.updateMatrixWorld();
+    if (this.touch) { this.vk = damp(this.vk == null ? .1 : this.vk, clamp((this.hudB || .33) + .10 - (this.port ? .39 : .34), .05, .2), 3, dt); this.shiftView(this.vk); } this.camS = cs; U.uJet.value.set(j.position.x, j.position.y, j.position.z, 1); c.updateMatrixWorld();
     this.post.hurt = damp(this.post.hurt, m.dead ? .8 : m.arm < 30 ? .35 : 0, 2.4, dt);
     // tahap permainan
     if (this.T >= (o.dur || 1e9) && !this.over) { this.over = true; this.clearQ(); this.foes.forEach(f => { f.leave = 1; }); this.ui.end(this.st); }
@@ -128,7 +130,7 @@ export class Game {
     this.q = { i, it, ord, n: ord.length, left: this.o.qtime || 20, full: this.o.qtime || 20, pick: -1, correct: ord.indexOf(it.c), b: ord.map((_, k) => ({ gone: 0, up: 0 })) };
     SFX.ask(); this.ui.question(this.q);
   }
-  slot(k, n) { if (this.port) return [[-24, 24, -24, 24][k], [25, 25, -25, -25][k] + 6]; const U4 = TUNE.balloonU; return n === 4 ? [U4[k], k % 2 ? 10 : -9] : n === 3 ? [[-46, 0, 46][k], k % 2 ? 9 : -7] : [[-34, 34][k], 0]; }
+  slot(k, n) { const U4 = this.port ? [-46, -15.5, 15.5, 46] : TUNE.balloonU; return n === 4 ? [U4[k], k % 2 ? 10 : -9] : n === 3 ? [[-46, 0, 46][k], k % 2 ? 9 : -7] : [[-34, 34][k], 0]; }
   stepBalls(dt, t) {
     const q = this.q; if (!q) return; const D = lerp(980, TUNE.balloonDist, ease(clamp(this.pt / 1.25, 0, 1))), done = this.phase === 'after'; const d = done ? TUNE.balloonDist : D; let L4 = [];
     for (let k = 0; k < q.n; k++) {
@@ -156,6 +158,9 @@ export class Game {
   }
   tap(x, y) { // sentuh balon langsung (HP)
     if (this.phase !== 'ask' || this.pt < .8) return false; let b = null, bd = 80; this.q.b.forEach((_, k) => { v1.copy(this.balls[k].position); v1.y -= 5; v1.project(this.cam); const d = Math.hypot((v1.x * .5 + .5) * this.vw - x, (-v1.y * .5 + .5) * this.vh - y); if (d < bd) { bd = d; b = k; } }); if (b == null) return false; this.tg = { type: 'b', k: b, o: this.q.b[b] }; this.fire(); return true;
+  }
+  choose(k) { // sentuh kotak jawaban (HP)
+    if (this.phase !== 'ask' || this.pt < .8 || !this.q || k >= this.q.n || !this.me || this.me.dead) return; this.tg = { type: 'b', k, o: this.q.b[k] }; this.me.cd = 0; this.fire();
   }
   fire() {
     const m = this.me; if (m.cd > 0 || m.dead) return; if (this.phase === 'ask' && (this.pt < .8 || this.mis.some(x => x.k != null))) return; m.cd = this.tg ? .5 : .8; const tg = this.tg, side = this.side = -(this.side || 1), g = makeMissile(false); this.sc.add(g); SFX.shoot(); const s0 = { s: this.s + m.lead + 2, u: m.u + side * 4, y: m.y - 1 };
