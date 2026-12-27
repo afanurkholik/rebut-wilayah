@@ -69,9 +69,9 @@ export class Game {
 
   /* ---------- putaran utama ---------- */
   loop(now) { if (!this.running) return; const dt = Math.min(.05, Math.max(.001, (now - this.last) / 1000)); const raw = now - this.last; this.last = now; if (!document.hidden) { this.step(dt); this.draw(dt); this.adapt(raw); } requestAnimationFrame(t => this.loop(t)); }
-  adapt(ms) { // turunkan grafik kalau di bawah ~42 fps
-    if (this.qSet !== 'auto' || ms > 400) return; const f = this.ft; f.push(ms); if (f.length < 100) return; f.sort((a, b) => a - b); const med = f[50]; this.ft = [];
-    if (med > 24) { if (this.post.scale > .72) { this.post.scale -= med > 38 ? .3 : .15; } else if (this.tier === 'tinggi') { this.tier = 'sedang'; Object.assign(this.Q, TIERS.sedang); this.post.scale = 1; } else if (this.tier === 'sedang') { this.tier = 'hemat'; Object.assign(this.Q, TIERS.hemat); this.post.scale = 1; } else if (this.post.scale > .55) this.post.scale -= .12; else return; this.post.scale = Math.max(.5, this.post.scale); this.resize(); }
+  adapt(ms) { // turunkan grafik kalau di bawah ~52 fps
+    if (this.qSet !== 'auto' || ms > 250) return; const f = this.ft; f.push(ms); if (f.length < 100) return; f.sort((a, b) => a - b); const med = f[50]; this.ft = [];
+    if (med > 19.2) { if (this.post.scale > .72) { this.post.scale -= med > 36 ? .28 : .1; } else if (this.tier === 'tinggi') { this.tier = 'sedang'; Object.assign(this.Q, TIERS.sedang); this.post.scale = 1; } else if (this.tier === 'sedang') { this.tier = 'hemat'; Object.assign(this.Q, TIERS.hemat); this.post.scale = 1; } else if (this.post.scale > .55) this.post.scale -= .12; else return; this.post.scale = Math.max(.5, this.post.scale); this.resize(); }
   }
   step(dt) {
     if (this.paused) { this.dtf = 0; return; }

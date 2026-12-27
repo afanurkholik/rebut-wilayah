@@ -3,8 +3,8 @@ import * as THREE from '../vendor/three.min.js';
 import { U, exposure } from './world.js';
 export const TIERS = {
   tinggi: { n: 'Tinggi', dpr: 1.5, msaa: 4, trees: 1, treeFar: 2500, refl: 14, blur: 8, rays: 1, post: 1 },
-  sedang: { n: 'Sedang', dpr: 1, msaa: 2, trees: .6, treeFar: 1900, refl: 10, blur: 6, rays: 1, post: 1 },
-  hemat: { n: 'Hemat', dpr: .8, msaa: 0, trees: .3, treeFar: 1300, refl: 5, blur: 0, rays: 0, post: 1 }
+  sedang: { n: 'Sedang', dpr: .9, msaa: 2, trees: .55, treeFar: 1700, refl: 8, blur: 5, rays: 1, post: 2 },
+  hemat: { n: 'Hemat', dpr: .8, msaa: 0, trees: .3, treeFar: 1300, refl: 5, blur: 0, rays: 0, post: 2 }
 };
 const VS = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 export class Post {
@@ -32,18 +32,18 @@ export class Post {
     this.Q = Q; const k = Math.min(window.devicePixelRatio || 1, Q.dpr) * this.scale; const W = Math.max(2, Math.round(w * k)), Hh = Math.max(2, Math.round(h * k)); if (this.W === W && this.H === Hh && this.ms === Q.msaa) return; this.W = W; this.H = Hh; this.ms = Q.msaa; this.free();
     this.r.setPixelRatio(1); this.r.setSize(W, Hh, false); const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
     this.a = new THREE.WebGLRenderTarget(W, Hh, Object.assign({ samples: Q.msaa }, o)); this.a.depthTexture = new THREE.DepthTexture(W, Hh, THREE.UnsignedIntType); this.a.texture.generateMipmaps = false;
-    this.mips = []; let x = W >> 1, y = Hh >> 1; for (let i = 0; i < 6 && x > 4 && y > 4; i++) { this.mips.push([new THREE.WebGLRenderTarget(x, y, Object.assign({ depthBuffer: false }, o)), new THREE.WebGLRenderTarget(x, y, Object.assign({ depthBuffer: false }, o))]); x >>= 1; y >>= 1; } this.hasPrev = false;
+    this.mips = []; let x = W >> Q.post, y = Hh >> Q.post; /* post = seberapa kecil ukuran awal bloom */ for (let i = 0; i < 7 - Q.post && x > 4 && y > 4; i++) { this.mips.push([new THREE.WebGLRenderTarget(x, y, Object.assign({ depthBuffer: false }, o)), new THREE.WebGLRenderTarget(x, y, Object.assign({ depthBuffer: false }, o))]); x >>= 1; y >>= 1; } this.hasPrev = false;
   }
   free() { if (this.a) { this.a.depthTexture.dispose(); this.a.dispose(); this.mips.forEach(m => m.forEach(t => t.dispose())); } }
   pass(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
   render(scene, cam, dt) {
     const r = this.r, Q = this.Q; r.setRenderTarget(this.a); r.render(scene, cam);
-    const b = this.bright.uniforms; b.t.value = this.a.texture; b.px.value.set(1 / this.W, 1 / this.H); this.pass(this.bright, this.mips[0][0]);
+    const b = this.bright.uniforms; b.t.value = this.a.texture; b.px.value.set(Q.post / this.W, Q.post / this.H); this.pass(this.bright, this.mips[0][0]);
     for (let i = 1; i < this.mips.length; i++) { const s = this.mips[i - 1][0]; this.down.uniforms.t.value = s.texture; this.down.uniforms.px.value.set(1 / s.width, 1 / s.height); this.pass(this.down, this.mips[i][0]); }
     let last = this.mips[this.mips.length - 1][0]; for (let i = this.mips.length - 2; i >= 0; i--) { const u = this.up.uniforms; u.t.value = last.texture; u.b.value = this.mips[i][0].texture; u.px.value.set(1 / last.width, 1 / last.height); this.pass(this.up, this.mips[i][1]); last = this.mips[i][1]; }
     this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.inv.copy(this.vp).invert();
     const f = this.fin.uniforms, p = SV.copy(U.uSun.value).multiplyScalar(1000).add(cam.position).project(cam), fr = CV.set(0, 0, -1).transformDirection(cam.matrixWorld).dot(U.uSun.value);
-    f.sun.value.set(p.x * .5 + .5, p.y * .5 + .5); f.sunOn.value = fr > 0 ? Math.max(0, 1 - Math.max(Math.abs(p.x), Math.abs(p.y)) / 1.9) : 0; f.t.value = this.a.texture; f.b.value = last.texture; f.d.value = this.a.depthTexture; f.cam.value.copy(cam.position); f.px.value.set(1 / this.W, 1 / this.H); f.ex.value = exposure; f.time.value = U.uTime.value; f.hurt.value = this.hurt; f.bk.value = .62 * Math.min(1.4, .0167 / Math.max(.004, dt)); f.nb.value = this.hasPrev ? Q.blur : 0; f.nr.value = Q.rays ? 20 : 0;
+    f.sun.value.set(p.x * .5 + .5, p.y * .5 + .5); f.sunOn.value = fr > 0 ? Math.max(0, 1 - Math.max(Math.abs(p.x), Math.abs(p.y)) / 1.9) : 0; f.t.value = this.a.texture; f.b.value = last.texture; f.d.value = this.a.depthTexture; f.cam.value.copy(cam.position); f.px.value.set(1 / this.W, 1 / this.H); f.ex.value = exposure; f.time.value = U.uTime.value; f.hurt.value = this.hurt; f.bk.value = .62 * Math.min(1.4, .0167 / Math.max(.004, dt)); f.nb.value = this.hasPrev ? Q.blur : 0; f.nr.value = Q.rays ? 12 : 0;
     this.pass(this.fin, null); this.prev.copy(this.vp); this.hasPrev = true;
   }
   // kamera pindah titik nol: gambar sebelumnya tidak bisa dibandingkan
