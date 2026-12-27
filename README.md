@@ -27,3 +27,16 @@ Game kelas multiplayer: murid main di HP masing-masing, merebut blok untuk timny
 ## Data
 
 Firebase Realtime Database, satu ruang per kode di `rooms/{kode}`: `meta`, `q`, `players`, `pos`, `tiles`, `stats`, `ans`. Versi 2 menambah isi di dalam jalur yang sama (`meta/map`, `meta/mode`, `meta/seed`, `players/*/h`, `stats/*/f`), tanpa jalur baru.
+
+## Rebut Langit (`/langit/`)
+
+Game kedua: jet tempur 3D. Soal muncul di atas layar, pilihan jawaban melayang sebagai balon udara, murid menembak balon yang benar. Satu menit = satu sektor langit, direbut tim dengan rata-rata skor tertinggi di menit itu.
+
+- Halaman murid `/langit/` (atau `/langit/?r=KODE`), halaman guru `/langit/#guru`, uji tanpa Firebase `/langit/?mock`, paksa grafik `?q=tinggi|sedang|hemat`.
+- Tanpa build: Netlify langsung menyajikan berkasnya. Semua gambar 3D, tekstur, dan suara dibuat dari kode.
+- `js/game.js`: aturan main. Angka penting ada di `TUNE` dan `LEVELS` paling atas.
+- `js/world.js`: lembah, sungai, langit, awan, pohon. Suasana tiap sektor ada di `MOODS`.
+- `js/models.js`: jet, balon, misil. `js/fx.js`: ledakan dan asap. `js/post.js`: efek kamera dan tingkat grafik (`TIERS`).
+- `js/main.js`: semua layar murid dan guru. `js/net.js`, `js/soal.js`: diambil dari Rebut Wilayah, set soal guru ikut terbaca.
+- `js/audio.js`: suara mesin, efek, dan musik.
+- Data memakai jalur yang sama, `rooms/{kode}`, dengan tanda `meta/game = "langit"`. Kode yang salah kamar otomatis dialihkan ke game yang tepat.

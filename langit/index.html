@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Rebut Langit: game jet tempur untuk kuis kelas</title>
+<meta name="description" content="Tembak balon jawaban yang benar dari kokpit jet, rebut sektor langit untuk timmu. Gratis untuk guru, tanpa install.">
+<meta property="og:title" content="Rebut Langit: kuis kelas dari kokpit jet">
+<meta property="og:description" content="Guru tempel soal, murid masuk pakai kode, satu kelas rebutan langit. Gratis, tanpa install.">
+<meta property="og:image" content="https://waliklabs.netlify.app/langit/img/og.jpg">
+<meta name="theme-color" content="#10222e">
+<link rel="preload" href="font/saira-extra-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="Dunia permainan"></canvas>
+
+<!-- memuat -->
+<div id="load"><div><p class="logo">Rebut Langit</p><div class="lbar"><i id="lbar"></i></div><p id="lmsg">Menyiapkan lembah</p></div></div>
+
+<!-- MURID: awal -->
+<section class="screen side hidden" id="s-menu">
+  <div class="col">
+    <h1 class="logo">Rebut Langit</h1>
+    <p class="tag">Baca soalnya, bidik balon jawabannya, tembak. Rebut sektor langit untuk timmu.</p>
+    <div class="panel">
+      <div class="two">
+        <label class="f"><span>Kode ruang</span><input id="j-code" class="in code" inputmode="numeric" maxlength="7" placeholder="000000" autocomplete="off"></label>
+        <label class="f"><span>Nama panggilan</span><input id="j-name" class="in" maxlength="12" autocomplete="off"></label>
+      </div>
+      <p class="err hidden" id="j-err" role="alert"></p>
+      <button class="btn main" id="j-go">Masuk kelas</button>
+    </div>
+    <div class="row"><button class="btn glass" id="to-solo">Main sendiri</button><button class="btn glass" id="to-guru">Aku guru, buat ruang</button></div>
+  </div>
+</section>
+
+<!-- MURID: main sendiri -->
+<section class="screen side hidden" id="s-solo">
+  <div class="col">
+    <button class="back" id="so-back">Kembali</button>
+    <h2 class="h">Main sendiri</h2>
+    <div class="panel">
+      <div class="f"><span>Tingkat musuh</span><div class="seg" id="so-lv"></div><small id="so-lvd"></small></div>
+      <div class="f"><span>Durasi</span><div class="seg" id="so-dur"></div></div>
+      <div class="f"><span>Warna jet</span><div class="seg" id="so-team"></div></div>
+      <div class="f"><span>Soal</span><div class="seg" id="so-src"></div><textarea id="so-soal" class="in hidden" spellcheck="false" aria-label="Soal sendiri"></textarea><small id="so-st"></small></div>
+      <button class="btn main" id="so-go">Lepas landas</button>
+    </div>
+  </div>
+</section>
+
+<!-- MURID: lobi -->
+<section class="screen side hidden" id="s-lobby">
+  <div class="col">
+    <p class="chip" id="l-team"></p>
+    <h2 class="h">Jetmu siap di landasan</h2>
+    <div class="panel">
+      <p id="l-info"></p>
+      <div class="f"><span>Satu tim denganmu</span><div class="names" id="l-mates"></div></div>
+      <div id="l-guide" class="guide"></div>
+      <p class="wait"><i></i>Menunggu guru memulai</p>
+    </div>
+  </div>
+</section>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="tags"></div>
+  <div id="labels"></div>
+  <div id="cross"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="2.4"/><path d="M32 12v8M32 44v8M12 32h8M44 32h8"/></svg></div>
+  <div id="lock"><i></i><i></i><i></i><i></i></div>
+  <div id="warn"><b>Misil!</b><span id="warn-t">Menghindar atau lepas flare</span></div>
+  <div id="qbox" class="hidden" role="status" aria-live="polite"><div class="qt"><i id="q-bar"></i></div><p id="q-text"></p><p id="q-res" class="hidden"></p></div>
+  <div class="tl"><div class="secs" id="h-secs"></div><div class="tline"><b id="h-time">00:00</b><span id="h-sec"></span></div><ul id="h-feed"></ul></div>
+  <div class="tr"><b id="h-score">0</b><span id="h-streak"></span></div>
+  <div class="bl">
+    <svg id="gauge" viewBox="0 0 120 104" aria-hidden="true"><path class="g0" d="M22 96A50 50 0 1 1 98 96"/><path class="g1" id="g-arc" d="M22 96A50 50 0 1 1 98 96" pathLength="100"/><text x="60" y="68" id="g-v">772</text><text x="60" y="86" class="u">km/jam</text></svg>
+    <div class="vit"><div class="arm"><span>Badan jet</span><div><i id="h-arm"></i></div></div><div class="fl"><span>Flare</span><div id="h-fl"><i></i><i></i><i></i></div></div></div>
+  </div>
+  <div id="keys"></div>
+  <div id="pop" aria-hidden="true"></div>
+  <div id="big" class="hidden" role="status"></div>
+  <div class="hbtns"><button id="b-pause" aria-label="Jeda">Jeda</button><button id="b-help" aria-label="Panduan">Panduan</button><button id="b-mute" aria-label="Suara">Suara</button></div>
+  <div id="touch" class="hidden"><div id="stick"><i></i></div><div class="tb"><button id="t-flare">Flare</button><button id="t-boost">Ngebut</button><button id="t-fire">Tembak</button></div></div>
+</div>
+
+<!-- hasil murid -->
+<section class="screen center hidden" id="s-res">
+  <div class="panel wide">
+    <p class="kick" id="r-k"></p>
+    <h2 class="h" id="r-h"></h2>
+    <p id="r-line"></p>
+    <div class="secs big" id="r-secs"></div>
+    <ol class="rank" id="r-rank"></ol>
+    <dl class="nums"><div><dt>Skor</dt><dd id="r-score"></dd></div><div><dt>Benar</dt><dd id="r-ok"></dd></div><div><dt>Beruntun terbaik</dt><dd id="r-best"></dd></div><div><dt>Musuh jatuh</dt><dd id="r-kill"></dd></div></dl>
+    <details id="r-revw"><summary id="r-revs">Soal yang perlu diulang</summary><ul id="r-rev"></ul></details>
+    <div class="row" id="r-solo"><button class="btn main" id="r-again">Terbang lagi</button><button class="btn" id="r-set">Ubah pengaturan</button></div>
+    <p class="wait" id="r-wait"><i></i>Menunggu ronde berikutnya dari guru</p>
+  </div>
+</section>
+
+<!-- GURU: siapkan -->
+<section class="screen full hidden" id="s-gset">
+  <div class="wrap">
+    <header><h1 class="logo">Rebut Langit</h1><button class="btn glass" id="g-back">Halaman murid</button></header>
+    <div class="cols">
+      <div class="panel">
+        <h2>Soal pilihan ganda</h2>
+        <p class="hint">Tempel dari Word, Excel, atau AI. Tandai jawaban benar dengan tanda * di depan pilihan, atau tulis "Jawaban: B" di bawahnya.</p>
+        <textarea id="g-soal" class="in" spellcheck="false" aria-label="Soal"></textarea>
+        <p id="g-st" class="status"></p>
+        <div class="row"><input id="g-name" class="in" placeholder="Nama set soal" aria-label="Nama set soal"><button class="btn" id="g-save">Simpan set</button><button class="btn" id="g-sample">Pakai contoh</button></div>
+        <div class="sets" id="g-sets"></div>
+      </div>
+      <div class="panel">
+        <h2>Pengaturan</h2>
+        <div class="f"><span>Jumlah tim</span><div class="seg" id="g-teams"></div></div>
+        <div class="f"><span>Durasi, satu sektor tiap menit</span><div class="seg" id="g-dur"></div></div>
+        <div class="f"><span>Waktu tiap soal</span><div class="seg" id="g-qt"></div></div>
+        <div class="f"><span>Duel di antara soal</span><div class="seg" id="g-gap"></div><small id="g-gapd"></small></div>
+        <div class="f"><span>Tingkat musuh</span><div class="seg" id="g-lv"></div><small id="g-lvd"></small></div>
+        <p class="err hidden" id="g-err" role="alert"></p>
+        <button class="btn main" id="g-create">Buat ruang</button>
+        <button class="btn" id="g-try">Coba sendiri dulu</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- GURU: lobi -->
+<section class="screen full hidden" id="s-glob">
+  <div class="wrap">
+    <header><h1 class="logo">Rebut Langit</h1><button class="btn glass" id="gl-cancel">Batalkan ruang</button></header>
+    <div class="cols lob">
+      <div class="panel ctr"><p class="kick">Kode ruang</p><p class="bigcode" id="gl-code"></p><p id="gl-url" class="url"></p><div id="gl-qr" class="qr"></div></div>
+      <div class="panel"><div class="spread"><h2 id="gl-count">Belum ada murid</h2><span id="gl-round" class="kick"></span></div><div class="teams" id="gl-teams"></div><button class="btn main" id="gl-start" disabled>Mulai terbang</button><p id="gl-seri" class="hint"></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- GURU: siaran -->
+<div id="s-gplay" class="hidden">
+  <div class="gp-top"><div class="secs big" id="gp-secs"></div><b id="gp-time"></b></div>
+  <div class="gp-r"><h2>Skor tim</h2><div id="gp-bars"></div><h2>Pilot terbaik</h2><ol class="rank" id="gp-rank"></ol></div>
+  <ul id="gp-feed"></ul>
+  <div class="gp-b"><span class="chip" id="gp-code"></span><button class="btn glass" id="gp-mus">Musik</button><button class="btn glass" id="gp-plus">Tambah 1 menit</button><button class="btn glass" id="gp-end">Akhiri</button></div>
+</div>
+
+<!-- GURU: laporan -->
+<section class="screen full hidden" id="s-gend">
+  <div class="wrap">
+    <header><h1 class="logo">Rebut Langit</h1><div class="row"><button class="btn glass" id="ge-kopi">Traktir kopi</button><button class="btn glass" id="ge-new">Ruang baru</button><button class="btn main" id="ge-next">Ronde berikutnya</button></div></header>
+    <div class="panel ctr"><p class="kick" id="ge-k"></p><h2 class="h" id="ge-win"></h2><div class="secs big" id="ge-secs"></div><div id="ge-bars" class="bars"></div></div>
+    <div class="panel"><div class="spread"><h2>Soal yang perlu dibahas ulang</h2><button class="btn" id="ge-cq">Salin tabel</button></div><div class="tw"><table id="ge-qt"></table></div></div>
+    <div class="panel"><div class="spread"><h2>Hasil murid</h2><button class="btn" id="ge-cs">Salin tabel</button></div><div class="tw"><table id="ge-st"></table></div></div>
+  </div>
+</section>
+
+<!-- lapisan -->
+<div class="ov hidden" id="ov-help" role="dialog" aria-modal="true" aria-labelledby="hp-h"><div class="panel wide"><h2 class="h" id="hp-h">Cara terbang</h2><div class="guide" id="hp-g"></div><div class="f"><span>Kualitas grafik</span><div class="seg" id="hp-q"></div><small id="hp-qd"></small></div><div class="row"><button class="btn main" id="hp-ok">Lanjut</button><button class="btn hidden" id="hp-quit">Keluar</button></div></div></div>
+<div class="ov hidden" id="ov-qris" role="dialog" aria-modal="true" aria-labelledby="qr-h"><div class="panel"><h2 class="h" id="qr-h">Traktir kopi, yuk</h2><p>Rebut Langit gratis untuk dipakai. Kalau game ini membantu kelasmu, kamu boleh traktir kopi pembuatnya. Berapa pun, seikhlasnya.</p><img src="../qris.png" alt="Kode QRIS untuk traktir kopi" loading="lazy"><button class="btn main" id="qr-ok">Tutup</button></div></div>
+<div id="toast" class="hidden" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

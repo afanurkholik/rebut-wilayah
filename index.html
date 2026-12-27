@@ -1021,6 +1021,7 @@ async function join() {
   try {
     const meta = await NET.get(`rooms/${code}/meta`);
     if (!meta) throw new Error('Kode ruang tidak ditemukan. Cek lagi kode dari gurumu.');
+    if (meta.game === 'langit') { location.href = 'langit/?r=' + code; return; } // kode milik Rebut Langit
     if (meta.status === 'end') throw new Error('Permainan di ruang ini sudah selesai.');
     const players = (await NET.get(`rooms/${code}/players`)) || {};
     const PS = MOCK ? sessionStorage : localStorage; // mock: each tab is its own device
