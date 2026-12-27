@@ -8,9 +8,12 @@
 <meta property="og:title" content="Rebut Langit: kuis kelas dari kokpit jet">
 <meta property="og:description" content="Guru tempel soal, murid masuk pakai kode, satu kelas rebutan langit. Gratis, tanpa install.">
 <meta property="og:image" content="https://waliklabs.netlify.app/langit/img/og.jpg">
+<meta property="og:url" content="https://waliklabs.netlify.app/langit/">
 <meta name="theme-color" content="#10222e">
 <link rel="preload" href="font/saira-extra-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script>window.goatcounter = { path: function () { return location.pathname + (location.hash === '#guru' ? '#guru' : ''); } };</script>
+<script data-goatcounter="https://waliklabs.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 <canvas id="cv" aria-label="Dunia permainan"></canvas>
@@ -32,6 +35,7 @@
       <button class="btn main" id="j-go">Masuk kelas</button>
     </div>
     <div class="row"><button class="btn glass" id="to-solo">Main sendiri</button><button class="btn glass" id="to-guru">Aku guru, buat ruang</button></div>
+    <a class="back" href="/">Semua game WalikLabs</a>
   </div>
 </section>
 
@@ -103,7 +107,7 @@
 <!-- GURU: siapkan -->
 <section class="screen full hidden" id="s-gset">
   <div class="wrap">
-    <header><h1 class="logo">Rebut Langit</h1><button class="btn glass" id="g-back">Halaman murid</button></header>
+    <header><h1 class="logo">Rebut Langit</h1><div class="row"><a class="back" href="/">Semua game WalikLabs</a><button class="btn glass" id="g-back">Halaman murid</button></div></header>
     <div class="cols">
       <div class="panel">
         <h2>Soal pilihan ganda</h2>

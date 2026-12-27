@@ -1,14 +1,34 @@
-# Rebut Wilayah
+# WalikLabs
+
+Website game kuis kelas: https://waliklabs.netlify.app
+
+| Alamat | Isi | Folder |
+| --- | --- | --- |
+| `/` | Halaman utama, pilihan game, kolom kode murid | `index.html`, `img/` |
+| `/wilayah/` | Rebut Wilayah (`#guru`, `#solo`, `?r=KODE`) | `wilayah/` |
+| `/langit/` | Rebut Langit (`#guru`, `#solo`, `?r=KODE`) | `langit/` |
+
+Alamat lama tetap jalan: `/?r=KODE`, `/#guru`, dan `/#solo` diarahkan ke `/wilayah/` oleh skrip di atas `index.html`, `/kelasseru/` diarahkan ke `/` oleh `netlify.toml`.
+
+## Menambah game baru
+
+1. Buat folder baru, misalnya `kuisku/`, berisi `index.html`.
+2. Saat membuat ruang, tulis `meta.game = "kuisku"` di `rooms/{kode}`.
+3. Di `index.html` utama: tambah satu kartu di bagian `#game`, dan satu baris di `RUMAH` supaya kolom kode mengenalinya.
+
+Kunci penyimpanan `rw.soal`, `rw.sets`, dan `rw.lastq` dipakai bersama, jadi set soal guru langsung muncul di semua game.
+
+## Rebut Wilayah (`/wilayah/`)
 
 Game kelas multiplayer: murid main di HP masing-masing, merebut blok untuk timnya, dan mengisi bensin dengan menjawab soal dari guru.
 
-- Halaman murid: `/` (bisa langsung `/?r=KODE`)
-- Halaman guru: `/#guru`
+- Halaman murid: `/wilayah/` (bisa langsung `/wilayah/?r=KODE`)
+- Halaman guru: `/wilayah/#guru`
 - Uji lokal tanpa Firebase (beberapa tab satu browser): tambahkan `?mock`
 
 ## Isi
 
-- `index.html` – seluruh game (guru + murid) dalam satu file
+- `wilayah/index.html` – seluruh game (guru + murid) dalam satu file
 - `qris.png` – gambar QRIS untuk pop-up traktir kopi (tambahkan sendiri)
 - `netlify.toml` – Netlify langsung menyajikan folder ini, tanpa build
 
@@ -20,7 +40,7 @@ Game kelas multiplayer: murid main di HP masing-masing, merebut blok untuk timny
 - **Musik** jalan di semua perangkat, ketukannya disamakan lewat jam server (`MUSIC.at`). Tombol suara murid mematikan musik juga.
 - **3 mode** (`MODES`): Klasik, Kilat, Balapan 7 bendera.
 - **5 skill** (`SK`): didapat dari 2 jawaban benar berturut-turut atau kotak tanda tanya. Bisa dimatikan guru.
-- **Main sendiri**: `/#solo`, lawan bot. Kekuatan bot diatur di `BOTLV`.
+- **Main sendiri**: `/wilayah/#solo`, lawan bot. Kekuatan bot diatur di `BOTLV`.
 - **Ronde berikutnya**: ruang dan murid tetap, map dan mode bisa diganti. Laporan menjumlah semua ronde.
 - **Level dan topi** disimpan di perangkat murid (`localStorage`, kunci `rw.prog`).
 

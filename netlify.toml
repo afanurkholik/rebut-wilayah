@@ -1,3 +1,17 @@
 [build]
   publish = "."
   command = ""
+
+# Alamat lama tetap jalan: halaman utama dulu ada di /kelasseru/
+[[redirects]]
+  from = "/kelasseru/img/og.jpg"
+  to = "/img/og-wilayah.jpg"
+  status = 301
+[[redirects]]
+  from = "/kelasseru/*"
+  to = "/:splat"
+  status = 301
+[[redirects]]
+  from = "/jet"
+  to = "/langit/"
+  status = 301
